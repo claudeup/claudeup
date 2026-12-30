@@ -156,7 +156,7 @@ func runStatus(cmd *cobra.Command, args []string) error {
 	// tracking which scope each one is enabled in
 	missingPluginScope := make(map[string]string)
 	for name := range enabledInSettings {
-		if !plugins.PluginExistsAtAnyScope(name) {
+		if plugins.IsPluginMissing(name) {
 			missingPlugins = append(missingPlugins, name)
 			// Determine which scope this plugin is enabled in (highest precedence first)
 			for _, scope := range scopes {

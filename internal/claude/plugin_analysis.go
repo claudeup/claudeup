@@ -143,8 +143,7 @@ func AnalyzePluginScopesWithOrphans(claudeDir string, projectDir string) (*Plugi
 	orphanSet := make(map[string]bool)
 	for _, scope := range ctx.scopes {
 		for pluginName, enabled := range ctx.scopeSettings[scope].EnabledPlugins {
-			// Only include if enabled (true) and not in registry
-			if enabled && !ctx.registry.PluginExistsAtAnyScope(pluginName) {
+			if enabled && ctx.registry.IsPluginMissing(pluginName) {
 				orphanSet[pluginName] = true
 			}
 		}

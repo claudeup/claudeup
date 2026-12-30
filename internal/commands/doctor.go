@@ -138,7 +138,7 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 	missingPlugins := []string{}
 	missingPluginScope := make(map[string]string)
 	for name := range enabledInSettings {
-		if !plugins.PluginExistsAtAnyScope(name) {
+		if plugins.IsPluginMissing(name) {
 			missingPlugins = append(missingPlugins, name)
 			for _, scope := range claude.ValidScopes {
 				if scopeSettings[scope] != nil && scopeSettings[scope].IsPluginEnabled(name) {

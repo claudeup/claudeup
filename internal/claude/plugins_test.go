@@ -500,6 +500,34 @@ func TestPluginExistsAtAnyScope(t *testing.T) {
 	}
 }
 
+func TestIsPluginMissing(t *testing.T) {
+	registry := &PluginRegistry{
+		Version: 2,
+		Plugins: map[string][]PluginMetadata{
+			"installed@acme-marketplace": {
+				{Scope: "user", Version: "1.0.0"},
+			},
+		},
+	}
+
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"installed@acme-marketplace", false},
+		{"absent@acme-marketplace", true},
+		{"absent", true},
+		{"shipped-with-claude@builtin", false},
+		{"builtin@acme-marketplace", true},
+		{"absent@builtin-marketplace", true},
+	}
+	for _, tt := range tests {
+		if got := registry.IsPluginMissing(tt.name); got != tt.want {
+			t.Errorf("IsPluginMissing(%q) = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestRemovePluginAtScope(t *testing.T) {
 	registry := &PluginRegistry{
 		Version: 2,
