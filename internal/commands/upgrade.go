@@ -619,9 +619,13 @@ func marketplaceIndexEntry(marketplacePath, qualifiedName string, cache map[stri
 }
 
 func updateMarketplace(name, path string) error {
-	// Git pull to update
-	cmd := exec.Command("git", "-C", path, "pull", "--ff-only")
-	if err := cmd.Run(); err != nil {
+	// --quiet drops git's progress output but keeps its error messages
+	cmd := exec.Command("git", "-C", path, "pull", "--ff-only", "--quiet")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		if trimmed := strings.TrimSpace(string(output)); trimmed != "" {
+			return fmt.Errorf("git pull failed: %s", trimmed)
+		}
 		return fmt.Errorf("git pull failed: %w", err)
 	}
 	return nil

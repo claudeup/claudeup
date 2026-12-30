@@ -1485,3 +1485,43 @@ var _ = Describe("availableScopes", func() {
 		})
 	})
 })
+
+var _ = Describe("updateMarketplace", func() {
+	var upstream, checkout string
+
+	git := func(dir string, args ...string) {
+		GinkgoHelper()
+		base := []string{"-C", dir, "-c", "user.name=test", "-c", "user.email=test@test.com", "-c", "commit.gpgsign=false"}
+		output, err := exec.Command("git", append(base, args...)...).CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(output))
+	}
+
+	BeforeEach(func() {
+		root := GinkgoT().TempDir()
+		upstream = filepath.Join(root, "upstream")
+		checkout = filepath.Join(root, "checkout")
+		Expect(os.MkdirAll(upstream, 0755)).To(Succeed())
+		git(upstream, "init")
+		git(upstream, "commit", "--allow-empty", "-m", "initial")
+		git(root, "clone", upstream, checkout)
+
+		Expect(os.WriteFile(filepath.Join(upstream, "notes.md"), []byte("upstream"), 0644)).To(Succeed())
+		git(upstream, "add", "notes.md")
+		git(upstream, "commit", "-m", "add notes")
+	})
+
+	It("brings the checkout up to date", func() {
+		Expect(updateMarketplace("acme", checkout)).To(Succeed())
+		Expect(filepath.Join(checkout, "notes.md")).To(BeAnExistingFile())
+	})
+
+	It("includes git's own message when the pull fails", func() {
+		Expect(os.WriteFile(filepath.Join(checkout, "notes.md"), []byte("local"), 0644)).To(Succeed())
+
+		err := updateMarketplace("acme", checkout)
+
+		Expect(err).To(MatchError(ContainSubstring("git pull failed: ")))
+		Expect(err).To(MatchError(ContainSubstring("notes.md")))
+		Expect(err).NotTo(MatchError(ContainSubstring("exit status")))
+	})
+})

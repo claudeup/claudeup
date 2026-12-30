@@ -89,7 +89,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 	// Detect plugins enabled in settings but not installed
 	missingPlugins := []string{}
 	for name := range enabledInSettings {
-		if !plugins.PluginExistsAtAnyScope(name) {
+		if plugins.IsPluginMissing(name) {
 			missingPlugins = append(missingPlugins, name)
 		}
 	}

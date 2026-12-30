@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/claudeup/claudeup/v5/internal/events"
 )
@@ -241,6 +242,13 @@ func (r *PluginRegistry) PluginExistsAtScope(pluginName, scope string) bool {
 func (r *PluginRegistry) PluginExistsAtAnyScope(pluginName string) bool {
 	instances, exists := r.Plugins[pluginName]
 	return exists && len(instances) > 0
+}
+
+// IsPluginMissing reports whether an enabled plugin still has to be installed.
+// Plugins from the "builtin" marketplace ship inside Claude Code, which never
+// records them in installed_plugins.json, so they are never missing.
+func (r *PluginRegistry) IsPluginMissing(pluginName string) bool {
+	return !strings.HasSuffix(pluginName, "@builtin") && !r.PluginExistsAtAnyScope(pluginName)
 }
 
 // SetPlugin sets or updates a plugin's metadata, defaulting to user scope if metadata.Scope is empty
