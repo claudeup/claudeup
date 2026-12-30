@@ -1524,4 +1524,13 @@ var _ = Describe("updateMarketplace", func() {
 		Expect(err).To(MatchError(ContainSubstring("notes.md")))
 		Expect(err).NotTo(MatchError(ContainSubstring("exit status")))
 	})
+
+	It("leaves out git's merge and rebase advice when the checkout has diverged", func() {
+		git(checkout, "commit", "--allow-empty", "-m", "local")
+
+		err := updateMarketplace("acme", checkout)
+
+		Expect(err).To(MatchError(HavePrefix("git pull failed: fatal: ")))
+		Expect(err).NotTo(MatchError(ContainSubstring("hint:")))
+	})
 })
