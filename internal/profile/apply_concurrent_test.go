@@ -5,13 +5,16 @@ package profile
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/claudeup/claudeup/v5/internal/claude"
 	"github.com/claudeup/claudeup/v5/internal/secrets"
 )
 
@@ -289,6 +292,49 @@ func TestApplyConcurrentlyWithReinstallFlag(t *testing.T) {
 	// With reinstall, nothing should be skipped
 	if len(result.MarketplacesSkipped) != 0 {
 		t.Errorf("expected 0 skipped with reinstall, got %d", len(result.MarketplacesSkipped))
+	}
+}
+
+// Claude Code ships built-in plugins itself, and `claude plugin install` fails
+// for them. Apply must enable them in settings without trying to install them.
+func TestApplyEnablesBuiltinPluginsWithoutInstalling(t *testing.T) {
+	const builtin, regular = "shipped-with-claude@builtin", "regular@acme-marketplace"
+
+	for _, showProgress := range []bool{true, false} {
+		for _, reinstall := range []bool{true, false} {
+			t.Run(fmt.Sprintf("showProgress=%v reinstall=%v", showProgress, reinstall), func(t *testing.T) {
+				claudeDir := t.TempDir()
+				executor := &concurrentMockExecutor{}
+
+				result, err := ApplyAllScopes(&Profile{
+					PerScope: &PerScopeSettings{
+						User: &ScopeSettings{Plugins: []string{builtin, regular}},
+					},
+				}, claudeDir, filepath.Join(claudeDir, ".claude.json"), "", t.TempDir(), nil, &ApplyAllScopesOptions{
+					Reinstall:    reinstall,
+					ShowProgress: showProgress,
+					Executor:     executor,
+					Output:       io.Discard,
+				})
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if want := [][]string{{"plugin", "install", regular}}; !reflect.DeepEqual(executor.commands, want) {
+					t.Errorf("commands = %v, want %v", executor.commands, want)
+				}
+				if want := []string{builtin}; !reflect.DeepEqual(result.PluginsAlreadyPresent, want) {
+					t.Errorf("PluginsAlreadyPresent = %v, want %v", result.PluginsAlreadyPresent, want)
+				}
+				settings, err := claude.LoadSettings(claudeDir)
+				if err != nil {
+					t.Fatalf("load settings: %v", err)
+				}
+				if !settings.IsPluginEnabled(builtin) {
+					t.Errorf("%s should be enabled in settings", builtin)
+				}
+			})
+		}
 	}
 }
 

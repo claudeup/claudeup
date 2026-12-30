@@ -6,6 +6,8 @@ package profile
 import (
 	"fmt"
 	"strings"
+
+	"github.com/claudeup/claudeup/v5/internal/claude"
 )
 
 // ProgressCallback reports installation progress for multi-item operations
@@ -14,7 +16,7 @@ type ProgressCallback func(current, total int, item string)
 // InstallPluginsResult contains the result of installing plugins
 type InstallPluginsResult struct {
 	Installed []string
-	Skipped   []string // Already installed
+	Skipped   []string // Already installed, or built into Claude Code
 	Errors    []error
 }
 
@@ -26,7 +28,8 @@ type InstallPluginsOptions struct {
 
 	// InstalledPlugins is an optional map of already-installed plugins.
 	// If provided, plugins in this map are skipped before running install.
-	// If nil, no pre-filtering occurs (relies on "already installed" output).
+	// If nil, only built-in plugins are skipped up front (the rest relies on
+	// "already installed" output).
 	InstalledPlugins map[string]bool
 
 	// Progress is an optional callback for reporting installation progress.
@@ -44,19 +47,14 @@ func InstallPluginsWithProgress(
 ) *InstallPluginsResult {
 	result := &InstallPluginsResult{}
 
-	// Filter out already-installed plugins if a map was provided
+	// Filter out built-in plugins, and already-installed ones if a map was provided
 	var toInstall []string
-	if opts.InstalledPlugins != nil {
-		for _, plugin := range plugins {
-			if opts.InstalledPlugins[plugin] {
-				result.Skipped = append(result.Skipped, plugin)
-			} else {
-				toInstall = append(toInstall, plugin)
-			}
+	for _, plugin := range plugins {
+		if claude.IsBuiltinPlugin(plugin) || opts.InstalledPlugins[plugin] {
+			result.Skipped = append(result.Skipped, plugin)
+		} else {
+			toInstall = append(toInstall, plugin)
 		}
-	} else {
-		// No pre-filtering, try to install all
-		toInstall = plugins
 	}
 
 	// Install plugins with optional progress reporting
