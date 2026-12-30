@@ -325,6 +325,7 @@ var profileListAll bool
 // Flags for profile clean command
 var (
 	profileCleanScope   string
+	profileCleanUser    bool
 	profileCleanProject bool
 	profileCleanLocal   bool
 )
@@ -345,14 +346,17 @@ var (
 var profileCleanCmd = &cobra.Command{
 	Use:   "clean <plugin>",
 	Short: "Remove orphaned plugin from config and profile",
-	Long: `Remove orphaned plugins from project or local scope.
+	Long: `Remove orphaned plugins from user, project, or local scope.
 
 This command removes plugins that are enabled but no longer installed.
 If the plugin is also in your saved profile definition, this command will offer to
 remove it from the profile as well (preventing future reinstall attempts).
 
 Use this to clean up issues detected by 'claudeup status' or 'claudeup doctor'.`,
-	Example: `  # Remove plugin from project scope
+	Example: `  # Remove plugin from user scope
+  claudeup profile clean --user my-plugin@marketplace
+
+  # Remove plugin from project scope
   claudeup profile clean --project nextjs-vercel-pro@claude-code-templates
 
   # Remove plugin from local scope
@@ -398,7 +402,7 @@ func runProfileClean(cmd *cobra.Command, args []string) error {
 	pluginName := args[0]
 
 	// Resolve scope from --scope or boolean aliases
-	resolvedScope, err := resolveScopeFlags(profileCleanScope, false, profileCleanProject, profileCleanLocal)
+	resolvedScope, err := resolveScopeFlags(profileCleanScope, profileCleanUser, profileCleanProject, profileCleanLocal)
 	if err != nil {
 		return err
 	}
@@ -406,18 +410,20 @@ func runProfileClean(cmd *cobra.Command, args []string) error {
 
 	// Validate scope flag is provided
 	if profileCleanScope == "" {
-		return fmt.Errorf("scope required: use --project or --local")
+		return fmt.Errorf("scope required: use --user, --project, or --local")
 	}
 
 	// Validate scope value
 	var scope profile.Scope
 	switch profileCleanScope {
+	case "user":
+		scope = profile.ScopeUser
 	case "project":
 		scope = profile.ScopeProject
 	case "local":
 		scope = profile.ScopeLocal
 	default:
-		return fmt.Errorf("invalid scope %q: must be 'project' or 'local'", profileCleanScope)
+		return fmt.Errorf("invalid scope %q: must be 'user', 'project', or 'local'", profileCleanScope)
 	}
 
 	// Get current directory
@@ -430,7 +436,7 @@ func runProfileClean(cmd *cobra.Command, args []string) error {
 	// Note: Plugins are defined in profiles, so we only need to disable them
 	// in settings. To fully remove a plugin from a profile, edit the profile
 	// definition itself.
-	scopeForSettings := profileCleanScope // "project" or "local"
+	scopeForSettings := profileCleanScope // "user", "project" or "local"
 	settings, err := claude.LoadSettingsForScope(scopeForSettings, claudeDir, projectDir)
 	if err != nil {
 		return fmt.Errorf("failed to load settings: %w", err)
@@ -455,7 +461,10 @@ func runProfileClean(cmd *cobra.Command, args []string) error {
 	// Success message
 	scopeName := scope.String()
 	settingsFile := ".claude/settings.json"
-	if scope == profile.ScopeLocal {
+	switch scope {
+	case profile.ScopeUser:
+		settingsFile = filepath.Join(claudeDir, "settings.json")
+	case profile.ScopeLocal:
 		settingsFile = ".claude/settings.local.json"
 	}
 	ui.PrintSuccess(fmt.Sprintf("Removed %s from %s scope (%s)", pluginName, scopeName, settingsFile))
@@ -592,7 +601,8 @@ func init() {
 	profileDiffCmd.Flags().BoolVar(&profileDiffLocal, "local", false, "Use the last-applied profile at local scope")
 
 	// Add flags to profile clean command
-	profileCleanCmd.Flags().StringVar(&profileCleanScope, "scope", "", "Config scope to clean: project or local (required)")
+	profileCleanCmd.Flags().StringVar(&profileCleanScope, "scope", "", "Config scope to clean: user, project, or local (required)")
+	profileCleanCmd.Flags().BoolVar(&profileCleanUser, "user", false, "Clean from user scope (~/.claude/settings.json)")
 	profileCleanCmd.Flags().BoolVar(&profileCleanProject, "project", false, "Clean from project scope (.claude/settings.json)")
 	profileCleanCmd.Flags().BoolVar(&profileCleanLocal, "local", false, "Clean from local scope (.claude/settings.local.json)")
 

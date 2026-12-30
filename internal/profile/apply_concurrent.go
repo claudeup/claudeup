@@ -72,10 +72,10 @@ func ApplyConcurrently(profile *Profile, opts ConcurrentApplyOptions) (*Concurre
 		}
 	}
 
-	// Filter plugins - skip already installed unless reinstall
+	// Filter plugins - skip built-in ones, and already installed unless reinstall
 	var pluginsToInstall []string
 	for _, plugin := range profile.Plugins {
-		if opts.Reinstall || !currentPlugins.PluginExistsAtScope(plugin, opts.Scope) {
+		if !claude.IsBuiltinPlugin(plugin) && (opts.Reinstall || !currentPlugins.PluginExistsAtScope(plugin, opts.Scope)) {
 			pluginsToInstall = append(pluginsToInstall, plugin)
 		} else {
 			result.PluginsSkipped = append(result.PluginsSkipped, plugin)

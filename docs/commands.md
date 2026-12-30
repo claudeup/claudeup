@@ -92,6 +92,7 @@ claudeup profile delete <name>               # Delete a custom profile
 claudeup profile restore <name>              # Restore a built-in profile
 claudeup profile reset <name>                # Remove everything a profile installed
 claudeup profile rename <old> <new>          # Rename a custom profile
+claudeup profile clean <plugin> --user       # Remove orphaned plugin from user scope
 claudeup profile clean <plugin> --project     # Remove orphaned plugin from project scope
 claudeup profile clean <plugin> --local      # Remove orphaned plugin from local scope
 

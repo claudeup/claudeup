@@ -39,6 +39,32 @@ var _ = Describe("Profile clean command for config drift", func() {
 		env.Cleanup()
 	})
 
+	DescribeTable("removes a plugin from user scope and keeps everything else",
+		func(scopeArgs ...string) {
+			env.WriteFile(env.ClaudeDir, "settings.json",
+				`{"model": "opus", "enabledPlugins": {"gone@acme-marketplace": true, "kept@acme-marketplace": true}}`)
+
+			args := append([]string{"profile", "clean", "gone@acme-marketplace"}, scopeArgs...)
+			result := env.RunInDir(projectDir, args...)
+
+			Expect(result.ExitCode).To(Equal(0), result.Combined())
+			Expect(result.Stdout).To(ContainSubstring("Removed gone@acme-marketplace from user scope"))
+			settings := helpers.LoadJSON(filepath.Join(env.ClaudeDir, "settings.json"))
+			Expect(settings).To(HaveKeyWithValue("model", "opus"))
+			Expect(settings).To(HaveKeyWithValue("enabledPlugins",
+				map[string]interface{}{"kept@acme-marketplace": true}))
+		},
+		Entry("with --user", "--user"),
+		Entry("with --scope user", "--scope", "user"),
+	)
+
+	It("asks for a scope and names all three when none is given", func() {
+		result := env.RunInDir(projectDir, "profile", "clean", "gone@acme-marketplace")
+
+		Expect(result.ExitCode).NotTo(Equal(0))
+		Expect(result.Combined()).To(ContainSubstring("use --user, --project, or --local"))
+	})
+
 	// NOTE: Drift detection and cleanup tests removed during .claudeup.json simplification.
 	// The .claudeup.json file no longer contains a 'plugins' field - it only stores the
 	// active profile name. Drift is now detected by comparing Claude settings against the

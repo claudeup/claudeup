@@ -244,11 +244,17 @@ func (r *PluginRegistry) PluginExistsAtAnyScope(pluginName string) bool {
 	return exists && len(instances) > 0
 }
 
+// IsBuiltinPlugin reports whether a plugin ships inside Claude Code. Claude Code
+// never records these in installed_plugins.json and cannot install them; they
+// are only enabled or disabled in settings.
+func IsBuiltinPlugin(pluginName string) bool {
+	return strings.HasSuffix(pluginName, "@builtin")
+}
+
 // IsPluginMissing reports whether an enabled plugin still has to be installed.
-// Plugins from the "builtin" marketplace ship inside Claude Code, which never
-// records them in installed_plugins.json, so they are never missing.
+// Built-in plugins never do.
 func (r *PluginRegistry) IsPluginMissing(pluginName string) bool {
-	return !strings.HasSuffix(pluginName, "@builtin") && !r.PluginExistsAtAnyScope(pluginName)
+	return !IsBuiltinPlugin(pluginName) && !r.PluginExistsAtAnyScope(pluginName)
 }
 
 // SetPlugin sets or updates a plugin's metadata, defaulting to user scope if metadata.Scope is empty
